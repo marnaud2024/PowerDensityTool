@@ -99,7 +99,18 @@ desligar:
    P_cond = Rds_on * I_RMS^2     [W]
 
 (essa forma foi mantida igual a do codigo legado, de proposito, para os resultados
-baterem.) A perda total do dispositivo e a soma das tres:
+baterem.)
+
+As tabelas Vdrop(I, Vgs) dos modelos PLECS da GeneSiC so tem algumas tensoes de gate:
+15 e 18 V nos G3R, 16, 18 e 20 V nos G2R. Quando o Vgs pedido fica fora da tabela, a
+ferramenta usa a curva da ponta (18 V nos G3R) e continua interpolando a corrente e a
+temperatura normalmente. Ate a versao 1.1.1 a consulta fora da tabela levava tambem a
+corrente para o ponto mais proximo da grade, e Vdrop(I) virava uma escada (com Vgs =
+20 V num G3R40MT12K, Vdrop ficava em 0.024 V de 1 a 3 A e pulava para 0.162 V em 4 A,
+contra 0.104 V da curva de 18 V). Desde a 1.2 cada eixo e limitado separadamente, e a
+aba MOSFET avisa quando o Vgs sai de 15 a 18 V.
+
+A perda total do dispositivo e a soma das tres:
 
    P_total = P_on + P_off + P_cond     [W]
 
@@ -188,16 +199,29 @@ condicoes de operacao:
    L     = Vd / (4 * fs * DeltaIL)                       [H]
    ILef  = ILmed * sqrt(1 + (DeltaIL/ILmed)^2 / 12)      [A]  (RMS com ripple)
 
-Atencao ao Vd: e a tensao SOBRE O INDUTOR, nao o barramento - costuma ser de dezenas a
-centenas de volts. DeltaIL e o ripple pico-a-pico, em amperes, e ILmed a corrente
-media. Os campos "Min/Max Ripple p-p (A)" da aba definem a faixa de DeltaIL varrida, com
-passo de 0.1 A. O mesmo DeltaIL entra no L, na corrente RMS e na excursao de fluxo mais
-abaixo. (Na versao 1.0 o campo era uma fracao de ILmed; numa versao intermediaria ele
-chegou a entrar como fracao no L e como ampere no fluxo ao mesmo tempo, o que dava um L
-errado. Agora e uma grandeza so, em A.)
+Atencao ao Vd: e a amplitude do pulso de tensao aplicado ao indutor de filtro, nao
+necessariamente o barramento. A relacao vem da ondulacao de um pulso de amplitude Vd e
+razao ciclica d na frequencia fs: DeltaIL = Vd*d*(1-d)/(L*fs), maxima em d = 0.5, o que
+da DeltaIL = Vd/(4*L*fs). Por isso o fs da aba e a frequencia da ondulacao que o
+indutor ve, e e com ela que a perda no nucleo e calculada. Ela pode ser um multiplo da
+frequencia de chaveamento, como no conversor de referencia (secao 8). DeltaIL e o
+ripple pico-a-pico, em amperes, e ILmed a corrente media. Os campos "Min/Max Ripple
+p-p (A)" da aba definem a faixa de DeltaIL varrida, com passo de 0.1 A. O mesmo DeltaIL
+entra no L, na corrente RMS e na excursao de fluxo mais abaixo. (Na versao 1.0 o campo
+era uma fracao de ILmed; numa versao intermediaria ele chegou a entrar como fracao no L
+e como ampere no fluxo ao mesmo tempo, o que dava um L errado. Agora e uma grandeza so,
+em A.)
 
 Para o conversor de referencia (secao 8), Vd = 300 V, DeltaIL = 1.5 A e fs = 50 kHz dao
-L = 1 mH, que e o indutor do prototipo.
+L = 1 mH, que e o indutor do prototipo. Esses sao os valores padrao da aba e os do
+artigo. No conversor, porem, cada indutor de filtro ve pulsos de amplitude n*Vin = 720 V
+no dobro da frequencia de chaveamento, 100 kHz (artigo do conversor na IEEE TPEL de
+2025, Fig. 14d, com periodo de 10 us na corrente de cada indutor). Escrita com a
+frequencia de chaveamento, a relacao fica L = n*Vin/(8*fs*DeltaIL), e 1 mH corresponde
+a uma ondulacao maxima de 1.8 A (em D = 0.25). Para calcular a perda no nucleo na
+frequencia certa, use Vd = 720 V, fs = 100 kHz e ripple de 1.8 A, o que tambem da
+L = 1 mH. Com os valores padrao a perda no nucleo do indutor sai calculada em 50 kHz,
+abaixo da real.
 
 Para as espiras, a gente parte da indutancia por espira ao quadrado:
 
@@ -497,9 +521,9 @@ O conversor de referencia e um CC-CC isolado trifasico soft-switching, com fs = 
    Ld (indutor de comutacao) = 5 uH, n (Np/Ns) = 0.8333, L_filtro = 1 mH, Co = 100 uF
 
 No prototipo, cada um dos 3 indutores de filtro leva 4.76 A medios (14.28/3) com ripple
-de 1.5 A pico-a-pico; com Vd = 300 V isso da L = 1 mH. O transformador e o Magmattec
-MMT139T6325 (material 139), com Np = 35, Ns = 42, fio Litz AWG38, J = 320 A/cm^2 e
-corrente RMS de 8 A no primario.
+de 1.5 A pico-a-pico; com Vd = 300 V isso da L = 1 mH (ver na secao 5 a frequencia real
+da ondulacao, 100 kHz). O transformador e o Magmattec MMT139T6325 (material 139), com
+Np = 35, Ns = 42, fio Litz AWG38, J = 320 A/cm^2 e corrente RMS de 8 A no primario.
 
 Esses numeros sao os valores padrao das abas de indutor e transformador, para a
 interface ja abrir no caso do prototipo.
@@ -533,6 +557,11 @@ interface ja abrir no caso do prototipo.
    - densidade: rendimento Pout/(Pout + perdas); multiplicadores em todas as familias,
      com o transformador contado como metade superior e metade inferior; o filtro de
      cada aba passa a valer na combinacao.
+9. Versao 1.2 (dezembro de 2026): consulta das tabelas PLECS com cada eixo limitado
+   separadamente (antes um Vgs fora da tabela levava tambem a corrente para o ponto
+   mais proximo da grade e Vdrop(I) virava uma escada, ver a secao 2); aviso na aba
+   MOSFET para Vgs fora de 15 a 18 V; explicacao da frequencia da ondulacao no indutor
+   (secao 5).
 
 
 10. Todas as equacoes num lugar so (referencia rapida)

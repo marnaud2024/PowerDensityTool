@@ -28,7 +28,7 @@ PowerDensityTool/
     build_installer.m            gera o instalador num comando so
     pdpwr_demo.m                 smoke test rapido
     +test/
-      regression.m               a bateria de regressao (17 testes)
+      regression.m               a bateria de regressao (18 testes)
     +pdpwr/
       density.m                  combinacao 5-D + metricas (eficiencia/densidade)
       +util/
@@ -339,6 +339,14 @@ dropdown "Combinations" (ctx.comboDropdown) tem "Spread" (10 espalhados por fami
     relaxacao 0.5, para quando a temperatura muda menos de 0.01 degC e rejeita o que
     nao converge; a entrada de temperatura da rede fica presa a faixa de treino.
 
+#13 griddedInterpolant com extrapolacao 'nearest' em 2D ou 3D leva TODAS as
+    coordenadas para o no mais proximo da grade quando a consulta sai da grade em uma
+    so delas. Nos G3R da GeneSiC a tabela Vdrop(I, Vgs) so tem 15 e 18 V. Com Vgs = 20 V
+    a corrente tambem era arredondada e Vdrop(I) virava uma escada (ate a 1.1.1). O
+    plecs_load agora embrulha toda tabela 2D e 3D em i_clamped, que limita cada eixo
+    separadamente antes da consulta. Tabela nova deve passar pelo mesmo caminho. O teste
+    [18] confere isso.
+
 
 7. Como estender
 ----------------
@@ -361,7 +369,7 @@ limits, step). O loop de construcao cria o uispinner sozinho.
 
 8. Validacao e testes
 ---------------------
-A bateria de regressao (auto-contida, 17 testes):
+A bateria de regressao (auto-contida, 18 testes):
    cd src
    matlab -batch "test.regression"
 Espera-se "=== Total failures: 0 ===". Ela cobre a carga do catalogo, a tabela AWG, o
@@ -370,7 +378,8 @@ Bpk com le, o mapeamento k/alpha do Steinmetz, a diferenciacao do curve-fit por
 material, a combinacao de densidade com os multiplicadores, a cadeia termica do
 dissipador, a constante de Faraday, o k1 da GSE contra a definicao de Li (2001), a GSE
 do trafo contra uma integracao independente, a perda de nucleo das TDK e, no indutor, o
-Bpk e a temperatura do cobre, e a leitura dos nucleos de trafo do catalogo.
+Bpk e a temperatura do cobre, a leitura dos nucleos de trafo do catalogo e a consulta
+da tabela Vdrop(I, Vgs) da GeneSiC com Vgs acima da tabela.
 
 Para pegar erros de montagem da interface sem abrir a janela:
    cd src

@@ -53,7 +53,11 @@ saída, 10 kW, 50 kHz):
   diodo, indutor, transformador).
 
 O ripple do indutor é em ampères (pico a pico) e é o mesmo valor usado no cálculo de L,
-da corrente RMS e da excursão de fluxo. No transformador, o multiplicador é o número
+da corrente RMS e da excursão de fluxo. A frequência da aba do indutor é a da ondulação
+que o indutor vê, e é nela que a perda no núcleo é calculada. No conversor de referência
+ela é o dobro da de chaveamento (100 kHz), com pulsos de 720 V. Os valores padrão (300 V,
+50 kHz, 1,5 A) dão o mesmo L = 1 mH, mas calculam a perda no núcleo em 50 kHz. A conta
+está no docs/THEORY.txt, seção 5. No transformador, o multiplicador é o número
 total de transformadores, metade em cada ponte.
 
 ## Resultados
@@ -94,11 +98,13 @@ cd src
 test.regression          % espera "Total failures: 0"
 ```
 
-São 17 testes. Além da leitura do catálogo e de valores calculados à mão para MOSFET,
+São 18 testes. Além da leitura do catálogo e de valores calculados à mão para MOSFET,
 diodo, dissipador e combinação, eles conferem o coeficiente k1 da GSE contra a definição
 de Li (2001), a GSE do transformador contra uma integração independente do fluxo
 montado pela lei de Faraday, a perda de núcleo das ferrites TDK e, no indutor, o Bpk e a
-temperatura do cobre. O último confere a leitura dos núcleos de transformador do catálogo.
+temperatura do cobre. O penúltimo confere a leitura dos núcleos de transformador do
+catálogo, e o último, que um Vgs acima da tabela PLECS da GeneSiC usa a curva de 18 V
+sem virar escada na corrente.
 
 ## Instalador
 
@@ -112,6 +118,23 @@ gerado só serve para Windows; em macOS ou Linux, rode pelo MATLAB ou compile no
 sistema.
 
 ## Versões
+
+**1.2 (dezembro de 2026)**
+
+- MOSFET: as tabelas PLECS passam a ser consultadas com cada eixo limitado
+  separadamente. Nos G3R da GeneSiC a tabela de queda de tensão só tem Vgs de 15 e 18 V.
+  Com Vgs acima de 18 V a versão anterior levava também a corrente para o ponto mais
+  próximo da grade, e a queda de tensão virava uma escada na corrente. Agora vale a
+  curva de 18 V com a corrente interpolada, e a aba MOSFET avisa quando o Vgs sai de 15
+  a 18 V.
+- Documentação: frequência da ondulação no indutor (docs/THEORY.txt, seção 5).
+
+Os resultados do artigo da Revista Eletrônica de Potência (REP-2026-0038) foram
+calculados com a versão 1.1.1 e Vgs = 20 V. Para reproduzir os números do artigo, use
+a 1.1.1 (página de Releases). Na 1.2, nos G3R, 18 e 20 V dão o mesmo resultado.
+
+**1.1.1 (outubro de 2026):** leitura dos núcleos de transformador do catálogo escritos
+com vírgula decimal.
 
 **1.1 (outubro de 2026)**
 
