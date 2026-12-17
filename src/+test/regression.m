@@ -450,6 +450,32 @@ function regression()
         fprintf('    FAIL  %s\n', ME.message); failures = failures + 1;
     end
 
+    % -------- TEST 18: Vgs outside the PLECS table --------
+    %
+    %   The G3R tables have Vds(I, Vgs) only for Vgs = 15 and 18 V. A query
+    %   at 20 V must give the 18 V curve, still interpolated linearly in I.
+    %   Before the fix, 'nearest' extrapolation snapped I to the grid too and
+    %   Vds(I) became a staircase. Check at currents between grid points.
+    fprintf('\n[18] GeneSiC Vds(I) with Vgs above the table (20 V -> 18 V curve)\n');
+    try
+        rootDir = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+        xmlPath = fullfile(rootDir, 'data', 'plecs_mosfets', 'GeneSiC', 'G3R40MT12K.xml');
+        m = pdpwr.util.plecs_load(xmlPath, 'GeneSiC');
+        I = [1 2 3 4 6 8 10];
+        v20 = arrayfun(@(i) m.Vdrop(i, 20, 25), I);
+        v18 = arrayfun(@(i) m.Vdrop(i, 18, 25), I);
+        rising = all(diff(v20) > 0);
+        if max(abs(v20 - v18)) < 1e-12 && rising
+            fprintf('    PASS  Vds(I, 20 V) = Vds(I, 18 V) and rises at every step of I\n');
+        else
+            fprintf('    FAIL  max |Vds20 - Vds18| = %.3g, strictly rising: %d\n', ...
+                max(abs(v20 - v18)), rising);
+            failures = failures + 1;
+        end
+    catch ME
+        fprintf('    FAIL  %s\n', ME.message); failures = failures + 1;
+    end
+
     fprintf('\n=== Total failures: %d ===\n', failures);
 end
 

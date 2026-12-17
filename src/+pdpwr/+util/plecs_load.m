@@ -177,7 +177,7 @@ function tables = i_parseCustomTables(doc)
                 if numel(xAxis) >= 2 && numel(yAxis) >= 2
                     [X, Y] = ndgrid(xAxis, yAxis);
                     f = griddedInterpolant(X, Y, Data, 'linear', 'nearest');
-                    tables(w).interp = @(x, y) f(x, y);
+                    tables(w).interp = i_clamped(f, {xAxis, yAxis});
                 elseif numel(xAxis) >= 2
                     f = griddedInterpolant(xAxis(:), Data(:, 1), 'linear', 'nearest');
                     tables(w).interp = @(x, y) f(x);
@@ -206,13 +206,14 @@ function tables = i_parseCustomTables(doc)
                 if numel(xAxis) >= 2 && numel(yAxis) >= 2 && numel(zAxis) >= 2
                     [X, Y, Z] = ndgrid(xAxis, yAxis, zAxis);
                     f = griddedInterpolant(X, Y, Z, Data, 'linear', 'nearest');
-                    tables(w).interp = @(x, y, z) f(x, y, z);
+                    tables(w).interp = i_clamped(f, {xAxis, yAxis, zAxis});
                 elseif numel(zAxis) < 2
                     Data2 = reshape(Data(:, :, 1), numel(xAxis), numel(yAxis));
                     if numel(xAxis) >= 2 && numel(yAxis) >= 2
                         [X, Y] = ndgrid(xAxis, yAxis);
                         f = griddedInterpolant(X, Y, Data2, 'linear', 'nearest');
-                        tables(w).interp = @(x, y, z) f(x, y);
+                        fc = i_clamped(f, {xAxis, yAxis});
+                        tables(w).interp = @(x, y, z) fc(x, y);
                     else
                         v = Data2(1, 1);
                         tables(w).interp = @(x, y, z) v * ones(size(x));
@@ -286,12 +287,14 @@ function [interp, currentAxis, voltageAxis, temperatureAxis, formula] = i_parseS
             Data2 = reshape(Data(:, :, 1), numel(currentAxis), numel(voltageAxis));
         end
         [I2, V2] = ndgrid(currentAxis, voltageAxis);
-        interp2D = griddedInterpolant(I2, V2, Data2, 'linear', 'nearest');
+        interp2D = i_clamped(griddedInterpolant(I2, V2, Data2, 'linear', 'nearest'), ...
+                             {currentAxis, voltageAxis});
         % Caller still expects E(I, V, T) - ignore T silently
         interp = @(I, V, T) interp2D(I, V);
     else
         [I, V, T] = ndgrid(currentAxis, voltageAxis, temperatureAxis);
-        interp = griddedInterpolant(I, V, T, Data, 'linear', 'nearest');
+        interp = i_clamped(griddedInterpolant(I, V, T, Data, 'linear', 'nearest'), ...
+                           {currentAxis, voltageAxis, temperatureAxis});
     end
 end
 
@@ -329,7 +332,31 @@ function [interp, currentAxis, temperatureAxis] = i_parseConductionLoss(doc)
         end
     else
         [I, T] = ndgrid(currentAxis, temperatureAxis);
-        interp = griddedInterpolant(I, T, Data, 'linear', 'nearest');
+        interp = i_clamped(griddedInterpolant(I, T, Data, 'linear', 'nearest'), ...
+                           {currentAxis, temperatureAxis});
+    end
+end
+
+
+function g = i_clamped(f, axes)
+% Wrap a 2-D or 3-D griddedInterpolant so that each query coordinate is
+% clamped to its own axis before the lookup. With 'nearest' extrapolation,
+% griddedInterpolant snaps EVERY coordinate to the nearest grid node as soon
+% as the query leaves the grid in any one of them. Example: the GeneSiC G3R
+% tables only have Vgs = 15 and 18 V; asking for Vgs = 20 V turned Vds(I)
+% into a staircase in I (steps halfway between the current points). Clamping
+% each axis keeps the linear interpolation in the axes that are in range and
+% holds the edge value only in the axis that is out of range.
+    lo = cellfun(@(a) min(a(:)), axes);
+    hi = cellfun(@(a) max(a(:)), axes);
+    switch numel(axes)
+        case 2
+            g = @(x, y) f(min(max(x, lo(1)), hi(1)), min(max(y, lo(2)), hi(2)));
+        case 3
+            g = @(x, y, z) f(min(max(x, lo(1)), hi(1)), min(max(y, lo(2)), hi(2)), ...
+                             min(max(z, lo(3)), hi(3)));
+        otherwise
+            error('plecs_load:clamp', 'i_clamped expects 2 or 3 axes.');
     end
 end
 

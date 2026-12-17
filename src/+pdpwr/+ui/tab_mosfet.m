@@ -261,6 +261,10 @@ function warns = i_validateInputs(s)
     if s.Hs.Value <= s.Ta.Value, warns{end+1} = 'HS Max Temp <= Room Temp'; end
     if s.Tj.Value <= s.Ta.Value, warns{end+1} = 'Junction Temp <= Room Temp'; end
     if s.Vblock.Value > s.Vd.Value * 2, warns{end+1} = 'Vblock > 2*Vd (conservative)'; end
+    if s.Vgson.Value < 15 || s.Vgson.Value > 18
+        warns{end+1} = ['Vgs on outside 15-18 V: the GeneSiC G3R PLECS models only have ' ...
+                        'curves for 15 and 18 V, so the nearest curve is used (no extrapolation)'];
+    end
 end
 
 
